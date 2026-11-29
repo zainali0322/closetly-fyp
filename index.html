@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f7f6f2">
+    <title>Closetly — your wardrobe, thoughtfully styled</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Closetly home">
+          <span class="brand-mark">C</span>
+          <span>closetly<span class="brand-period">.</span></span>
+        </a>
+        <p class="side-label">YOUR SPACE</p>
+        <nav class="navigation" aria-label="Main navigation">
+          <button class="nav-link active" data-view="overview"><span class="nav-icon">⌂</span> Overview</button>
+          <button class="nav-link" data-view="wardrobe"><span class="nav-icon">▦</span> My wardrobe <span class="nav-count" id="nav-count">0</span></button>
+          <button class="nav-link" data-view="outfits"><span class="nav-icon">✳</span> Outfit ideas</button>
+          <button class="nav-link" data-view="tryon"><span class="nav-icon">◉</span> Try-on studio <span class="soon">BETA</span></button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="weather-mini">
+            <div class="weather-mini-icon">☀</div>
+            <div><strong id="mini-weather">Set your city</strong><span id="mini-city">Weather-aware styling</span></div>
+            <button id="weather-shortcut" class="icon-button" aria-label="Set weather location">↗</button>
+          </div>
+          <div class="profile">
+            <div class="avatar-initials">Y</div>
+            <div><strong>Your closet</strong><span>Personal wardrobe</span></div>
+            <span class="profile-menu">···</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong id="page-name">Overview</strong></div>
+          <div class="topbar-actions">
+            <button id="weather-button" class="weather-button"><span class="sun-icon">☼</span><span id="weather-label">Add your location</span><span class="chevron">⌄</span></button>
+            <button class="top-avatar" title="Your profile">Y</button>
+          </div>
+        </header>
+        <div id="view-root" class="view-root" aria-live="polite"></div>
+        <footer class="footer-note">Made for your wardrobe <span>·</span> Your photos stay on this device</footer>
+      </main>
+    </div>
+
+    <dialog id="item-dialog" class="modal">
+      <form id="item-form" method="dialog">
+        <div class="modal-heading">
+          <div><p class="eyebrow">YOUR WARDROBE</p><h2>Add a clothing item</h2></div>
+          <button type="button" class="close-button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <label class="upload-zone" for="item-image">
+          <input id="item-image" name="image" type="file" accept="image/*" required>
+          <span class="upload-glyph">↑</span>
+          <strong id="upload-title">Drop a photo here or browse</strong>
+          <small>JPG, PNG or WebP · Stored privately in this browser</small>
+          <img id="image-preview" alt="" hidden>
+        </label>
+        <div class="form-grid">
+          <label class="field full-field">Item name<input name="name" placeholder="e.g. Linen white shirt" maxlength="70"></label>
+          <label class="field">Category (filename suggestion)
+            <select name="category" required>
+              <option value="Tops">Tops</option><option value="Bottoms">Bottoms</option>
+              <option value="Dresses">Dresses</option><option value="Outerwear">Outerwear</option>
+              <option value="Shoes">Shoes</option><option value="Accessories">Accessories</option>
+            </select>
+          </label>
+          <label class="field">Main color<input name="color" placeholder="e.g. cream"></label>
+          <label class="field">Best for
+            <select name="occasion"><option value="Everyday">Everyday</option><option>Work</option><option>Date</option><option>Wedding</option><option>Party</option><option>Active</option></select>
+          </label>
+          <label class="field">Warmth
+            <select name="warmth"><option value="Light">Light</option><option value="Medium">Medium</option><option value="Warm">Warm</option></select>
+          </label>
+        </div>
+        <div class="form-actions"><button type="button" class="button button-quiet" data-close-dialog>Cancel</button><button class="button button-primary" type="submit">Add to wardrobe <span>→</span></button></div>
+      </form>
+    </dialog>
+
+    <dialog id="location-dialog" class="modal location-modal">
+      <form id="location-form" method="dialog">
+        <div class="modal-heading">
+          <div><p class="eyebrow">WEATHER-AWARE STYLING</p><h2>Where are you today?</h2></div>
+          <button type="button" class="close-button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="modal-copy">We’ll use the local forecast to suggest comfortable outfits. Your location is only used for this weather lookup.</p>
+        <label class="field">City<input name="city" placeholder="e.g. Lahore" autocomplete="address-level2" required></label>
+        <div class="form-actions"><button type="button" class="button button-quiet" data-close-dialog>Cancel</button><button class="button button-primary" type="submit">Get local weather <span>→</span></button></div>
+      </form>
+    </dialog>
+    <script src="./app.js"></script>
+  </body>
+</html>
