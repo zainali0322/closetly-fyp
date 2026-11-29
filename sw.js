@@ -1,4 +1,4 @@
-const CACHE_NAME = "closetly-shell-v6";
+const CACHE_NAME = "closetly-shell-v7";
 const APP_FILES = [
   "./",
   "./index.html",

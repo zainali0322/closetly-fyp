@@ -606,6 +606,10 @@ window.addEventListener("beforeinstallprompt", (event) => {
   document.querySelector("#install-button").hidden = false;
 });
 
+if (/Android/i.test(navigator.userAgent)) {
+  document.querySelector("#install-button").hidden = false;
+}
+
 document.querySelector("#install-button").addEventListener("click", async () => {
   if (!installPromptEvent) {
     toast("In Chrome, tap ⋮ then choose Install app or Add to Home screen.");
