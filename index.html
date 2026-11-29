@@ -4,8 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#f7f6f2">
+    <meta name="description" content="Your private wardrobe, outfit ideas, and on-device visual try-on.">
+    <meta name="application-name" content="Closetly">
+    <link rel="manifest" href="./manifest.webmanifest?v=2">
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
     <title>Closetly — your wardrobe, thoughtfully styled</title>
-    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./styles.css?v=5">
   </head>
   <body>
     <div class="app-shell">
@@ -16,10 +21,10 @@
         </a>
         <p class="side-label">YOUR SPACE</p>
         <nav class="navigation" aria-label="Main navigation">
-          <button class="nav-link active" data-view="overview"><span class="nav-icon">⌂</span> Overview</button>
-          <button class="nav-link" data-view="wardrobe"><span class="nav-icon">▦</span> My wardrobe <span class="nav-count" id="nav-count">0</span></button>
-          <button class="nav-link" data-view="outfits"><span class="nav-icon">✳</span> Outfit ideas</button>
-          <button class="nav-link" data-view="tryon"><span class="nav-icon">◉</span> Try-on studio <span class="soon">BETA</span></button>
+          <button class="nav-link active" data-view="overview"><span class="nav-icon">⌂</span><span class="nav-text">Home</span></button>
+          <button class="nav-link" data-view="wardrobe"><span class="nav-icon">▦</span><span class="nav-text">Closet</span><span class="nav-count" id="nav-count">0</span></button>
+          <button class="nav-link" data-view="outfits"><span class="nav-icon">✳</span><span class="nav-text">Outfits</span></button>
+          <button class="nav-link" data-view="tryon"><span class="nav-icon">◉</span><span class="nav-text">Try on</span></button>
         </nav>
         <div class="sidebar-bottom">
           <div class="weather-mini">
@@ -39,6 +44,7 @@
         <header class="topbar">
           <div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong id="page-name">Overview</strong></div>
           <div class="topbar-actions">
+            <button id="install-button" class="install-button" hidden>Install app</button>
             <button id="weather-button" class="weather-button"><span class="sun-icon">☼</span><span id="weather-label">Add your location</span><span class="chevron">⌄</span></button>
             <button class="top-avatar" title="Your profile">Y</button>
           </div>
@@ -58,14 +64,15 @@
           <input id="item-image" name="image" type="file" accept="image/*" required>
           <span class="upload-glyph">↑</span>
           <strong id="upload-title">Drop a photo here or browse</strong>
-          <small>JPG, PNG or WebP · Stored privately in this browser</small>
+          <small>Choose from your photos or camera · Kept on this device</small>
           <img id="image-preview" alt="" hidden>
         </label>
+        <p id="classifier-status" class="classifier-status" aria-live="polite">AI category detection runs on your device when the model is available.</p>
         <div class="form-grid">
           <label class="field full-field">Item name<input name="name" placeholder="e.g. Linen white shirt" maxlength="70"></label>
-          <label class="field">Category (filename suggestion)
+          <label class="field">AI-detected category
             <select name="category" required>
-              <option value="Tops">Tops</option><option value="Bottoms">Bottoms</option>
+              <option value="">Choose category</option><option value="Tops">Tops</option><option value="Bottoms">Bottoms</option>
               <option value="Dresses">Dresses</option><option value="Outerwear">Outerwear</option>
               <option value="Shoes">Shoes</option><option value="Accessories">Accessories</option>
             </select>
@@ -82,6 +89,8 @@
       </form>
     </dialog>
 
+    <input id="person-photo-input" type="file" accept="image/*" hidden>
+
     <dialog id="location-dialog" class="modal location-modal">
       <form id="location-form" method="dialog">
         <div class="modal-heading">
@@ -93,6 +102,6 @@
         <div class="form-actions"><button type="button" class="button button-quiet" data-close-dialog>Cancel</button><button class="button button-primary" type="submit">Get local weather <span>→</span></button></div>
       </form>
     </dialog>
-    <script src="./app.js"></script>
+    <script src="./app.js?v=5"></script>
   </body>
 </html>

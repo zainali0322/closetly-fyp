@@ -15,6 +15,13 @@ let currentWeather = null;
 let weatherCity = localStorage.getItem("closetly-city") || "";
 let tryOnTop = "";
 let tryOnBottom = "";
+let personPhotoUrl = "";
+let tryOnScale = 48;
+let tryOnHorizontal = 50;
+let tryOnVertical = 30;
+let garmentClassifier = null;
+let installPromptEvent = null;
+let classifierScripts = null;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -333,33 +340,157 @@ function svgGarment(item, kind, color) {
 function renderTryOn() {
   const top = items.find((item) => item.id === tryOnTop);
   const bottom = items.find((item) => item.id === tryOnBottom);
+  const personStage = personPhotoUrl
+    ? `<canvas id="tryon-canvas" class="tryon-canvas" width="768" height="1024" aria-label="Your photo with selected clothes overlaid"></canvas>`
+    : `<div class="person-empty"><span class="person-empty-icon">♙</span><strong>Add a full-body photo to get started</strong><span>Use a clear, front-facing photo in good light. It stays on this device.</span><button class="button button-outline" data-action="person-photo">Choose your photo</button></div>`;
   viewRoot.innerHTML = `
-    <section class="page-intro"><h1>Try-on studio</h1><p>Preview a look on your digital mannequin before you put it together.</p></section>
+    <section class="page-intro"><h1>Try it on</h1><p>Preview your wardrobe on your own photo. Your photo is never uploaded or saved.</p></section>
     <section class="tryon-layout">
-      <div class="tryon-stage"><span class="stage-label">2D OUTFIT PREVIEW</span>
-        <svg class="avatar-svg" viewBox="0 0 260 390" role="img" aria-label="Mannequin wearing selected wardrobe items">
-          <defs><clipPath id="topClip"><path d="M92 124 L108 112 L126 120 L134 139 L125 147 L120 136 L120 226 L87 226 L87 136 L82 147 L73 140 L83 120 Z"/></clipPath><clipPath id="bottomClip"><path d="M88 225 L120 225 L119 337 L108 337 L101 270 L96 337 L84 337 Z"/></clipPath></defs>
-          <ellipse cx="104" cy="369" rx="63" ry="9" fill="#d2d9c9"/>
-          <path d="M89 337 L108 337 L105 362 L82 365 Q79 359 86 354 Z" fill="#f3f0e9"/><path d="M109 337 L120 337 L128 354 Q136 359 130 365 L104 363 Z" fill="#f3f0e9"/>
-          <path d="M79 139 Q66 159 58 207 Q56 216 63 219 Q70 220 73 210 L91 157 Z" fill="#bc896e"/><path d="M126 139 Q139 159 146 207 Q148 216 141 219 Q134 220 131 210 L114 157 Z" fill="#bc896e"/>
-          <path d="M95 91 L113 91 L116 119 L91 119 Z" fill="#bc896e"/>
-          <ellipse cx="104" cy="68" rx="28" ry="34" fill="#c99578"/>
-          <path d="M76 67 Q72 24 105 27 Q137 27 133 74 L126 61 Q119 54 116 44 Q104 58 82 57 L81 77 Z" fill="#43372f"/>
-          ${svgGarment(top, "top", "#9aa889")}
-          ${svgGarment(bottom, "bottom", "#52574b")}
-          <circle cx="94" cy="68" r="1.5" fill="#4a372e"/><circle cx="114" cy="68" r="1.5" fill="#4a372e"/>
-          <path d="M98 81 Q104 85 110 81" fill="none" stroke="#965f50" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
+      <div class="tryon-stage personal-stage"><span class="stage-label">YOUR PHOTO PREVIEW</span>
+        ${personStage}
+        ${personPhotoUrl ? `<div class="stage-actions"><button class="stage-action" data-action="person-photo">Change photo</button><button class="stage-action" data-action="clear-person">Remove photo</button></div>` : ""}
       </div>
-      <aside class="tryon-controls"><h2>Style your look</h2><p>Choose pieces from your wardrobe to see a quick outfit preview.</p>
+      <aside class="tryon-controls"><h2>Make the look yours</h2><p>Choose clothing from your wardrobe. Adjust the placement over your photo.</p>
         <label class="field">Top or dress<select id="tryon-top">${optionsFor("Tops", tryOnTop)}${optionsFor("Dresses", tryOnTop).replace('<option value="">Choose dresses</option>', '<option value="">Or choose a dress</option>')}</select></label>
         <label class="field">Bottoms<select id="tryon-bottom">${optionsFor("Bottoms", tryOnBottom)}</select></label>
-        <div class="tryon-note"><strong>Preview, not a fit guarantee.</strong><br>This 2D mannequin shows your item photos as a visual outfit mock-up. It does not simulate garment fit or generate a photorealistic try-on.</div>
+        ${personPhotoUrl ? `<label class="field slider-field">Clothing size <span id="size-readout">${tryOnScale}%</span><input id="tryon-scale" type="range" min="25" max="78" value="${tryOnScale}"></label>
+        <label class="field slider-field">Move horizontally <span id="x-readout">${tryOnHorizontal}%</span><input id="tryon-horizontal" type="range" min="20" max="80" value="${tryOnHorizontal}"></label>
+        <label class="field slider-field">Move vertically <span id="y-readout">${tryOnVertical}%</span><input id="tryon-vertical" type="range" min="8" max="76" value="${tryOnVertical}"></label>
+        <label class="toggle-field"><input id="remove-background" type="checkbox" checked> Remove plain photo background</label>
+        <button id="save-tryon" class="button button-primary save-preview" type="button">Save preview to phone <span>↓</span></button>` : ""}
+        <div class="tryon-note"><strong>On-device visual preview.</strong><br>This places the clothing photo over your photo. It is not generative AI, and does not change garment shape or show exact fit. Images are never uploaded.</div>
         ${items.length < 1 ? `<button class="button button-primary" data-action="add-item" style="width:100%;margin-top:14px">Add your first clothing item</button>` : ""}
       </aside>
     </section>`;
   document.querySelector("#tryon-top").addEventListener("change", (event) => { tryOnTop = event.target.value; renderTryOn(); });
   document.querySelector("#tryon-bottom").addEventListener("change", (event) => { tryOnBottom = event.target.value; renderTryOn(); });
+  if (personPhotoUrl) {
+    const canvas = document.querySelector("#tryon-canvas");
+    const redraw = () => drawPersonalTryOn(canvas, top, bottom);
+    for (const [id, state, readout] of [
+      ["tryon-scale", "scale", "size-readout"],
+      ["tryon-horizontal", "horizontal", "x-readout"],
+      ["tryon-vertical", "vertical", "y-readout"]
+    ]) {
+      document.querySelector(`#${id}`).addEventListener("input", (event) => {
+        const value = Number(event.target.value);
+        if (state === "scale") tryOnScale = value;
+        if (state === "horizontal") tryOnHorizontal = value;
+        if (state === "vertical") tryOnVertical = value;
+        document.querySelector(`#${readout}`).textContent = `${value}%`;
+        redraw();
+      });
+    }
+    document.querySelector("#remove-background").addEventListener("change", redraw);
+    document.querySelector("#save-tryon").addEventListener("click", () => {
+      canvas.toBlob((blob) => {
+        if (!blob) return toast("Could not save this preview.");
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "closetly-try-on.png";
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }, "image/png");
+    });
+    redraw();
+  }
+}
+
+function loadImage(source) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Could not read the selected photo."));
+    image.src = source;
+  });
+}
+
+async function removePlainBackground(image) {
+  const width = 240;
+  const height = Math.min(360, Math.max(100, Math.round(image.height * width / image.width)));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.drawImage(image, 0, 0, width, height);
+  const imageData = context.getImageData(0, 0, width, height);
+  const pixels = imageData.data;
+  const count = width * height;
+  let red = 0, green = 0, blue = 0, samples = 0;
+  const borderStep = 5;
+  for (let x = 0; x < width; x += borderStep) {
+    for (const y of [0, height - 1]) {
+      const offset = (y * width + x) * 4;
+      red += pixels[offset]; green += pixels[offset + 1]; blue += pixels[offset + 2]; samples++;
+    }
+  }
+  for (let y = borderStep; y < height; y += borderStep) {
+    for (const x of [0, width - 1]) {
+      const offset = (y * width + x) * 4;
+      red += pixels[offset]; green += pixels[offset + 1]; blue += pixels[offset + 2]; samples++;
+    }
+  }
+  red /= samples; green /= samples; blue /= samples;
+  const queue = new Int32Array(count);
+  const visited = new Uint8Array(count);
+  let head = 0, tail = 0;
+  const addPixel = (index) => {
+    if (visited[index]) return;
+    const offset = index * 4;
+    const distance = Math.hypot(pixels[offset] - red, pixels[offset + 1] - green, pixels[offset + 2] - blue);
+    if (distance > 47) return;
+    visited[index] = 1;
+    pixels[offset + 3] = 0;
+    queue[tail++] = index;
+  };
+  for (let x = 0; x < width; x++) { addPixel(x); addPixel((height - 1) * width + x); }
+  for (let y = 1; y < height - 1; y++) { addPixel(y * width); addPixel(y * width + width - 1); }
+  while (head < tail) {
+    const index = queue[head++];
+    const x = index % width;
+    if (x > 0) addPixel(index - 1);
+    if (x < width - 1) addPixel(index + 1);
+    if (index >= width) addPixel(index - width);
+    if (index < count - width) addPixel(index + width);
+  }
+  context.putImageData(imageData, 0, 0);
+  return canvas;
+}
+
+async function drawPersonalTryOn(canvas, top, bottom) {
+  if (!personPhotoUrl) return;
+  const context = canvas.getContext("2d");
+  const width = canvas.width, height = canvas.height;
+  context.clearRect(0, 0, width, height);
+  try {
+    const person = await loadImage(personPhotoUrl);
+    const scale = Math.max(width / person.width, height / person.height);
+    const cropWidth = width / scale, cropHeight = height / scale;
+    context.drawImage(person, (person.width - cropWidth) / 2, (person.height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, width, height);
+    const removeBackground = document.querySelector("#remove-background")?.checked ?? true;
+    const drawPiece = async (item, kind) => {
+      if (!item) return;
+      const image = await loadImage(imageUrl(item));
+      const source = removeBackground ? await removePlainBackground(image) : image;
+      const dress = item.category === "Dresses";
+      const targetWidth = width * tryOnScale / 100;
+      const targetHeight = targetWidth * (dress ? 1.33 : kind === "top" ? 0.78 : 1);
+      const x = width * tryOnHorizontal / 100 - targetWidth / 2;
+      const defaultY = dress ? 29 : kind === "top" ? tryOnVertical : Math.min(82, tryOnVertical + 27);
+      const y = height * defaultY / 100;
+      context.save();
+      context.shadowColor = "rgba(25, 30, 20, .17)";
+      context.shadowBlur = 7;
+      context.shadowOffsetY = 3;
+      context.drawImage(source, x, y, targetWidth, targetHeight);
+      context.restore();
+    };
+    await drawPiece(top, "top");
+    if (top?.category !== "Dresses") await drawPiece(bottom, "bottom");
+  } catch (error) {
+    console.error("Could not render try-on preview:", error);
+    toast(error.message || "Could not render this photo.");
+  }
 }
 
 function render() {
@@ -380,12 +511,130 @@ function suggestFromFilename(filename) {
   return "Tops";
 }
 
+function loadClassifierScripts() {
+  if (classifierScripts) return classifierScripts;
+  classifierScripts = new Promise((resolve, reject) => {
+    const scripts = [
+      ["https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js", () => Boolean(window.tf)],
+      ["https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js", () => Boolean(window.mobilenet)]
+    ];
+    const loadNext = (index) => {
+      if (index >= scripts.length) return resolve();
+      const [src, isReady] = scripts[index];
+      if (isReady()) return loadNext(index + 1);
+      const script = document.createElement("script");
+      script.src = src;
+      script.crossOrigin = "anonymous";
+      script.onload = () => isReady() ? loadNext(index + 1) : reject(new Error("The on-device image model did not start."));
+      script.onerror = () => reject(new Error("AI model download failed. Check your connection or choose a category manually."));
+      document.head.append(script);
+    };
+    loadNext(0);
+  }).then(async () => {
+    garmentClassifier = await window.mobilenet.load({ version: 2, alpha: 0.35 });
+    return garmentClassifier;
+  }).catch((error) => {
+    classifierScripts = null;
+    throw error;
+  });
+  return classifierScripts;
+}
+
+function categoryFromPrediction(label) {
+  const text = label.toLowerCase();
+  if (/running shoe|sneaker|shoe|boot|sandal|loafer|high heel|clog|slipper/.test(text)) return "Shoes";
+  if (/purse|handbag|backpack|wallet|sunglass|sunglasses|scarf|necklace|jewelry|watch|hat|cap|umbrella|tie|bow tie|belt/.test(text)) return "Accessories";
+  if (/gown|wedding dress|dress|kimono|sarong|abaya|frock/.test(text)) return "Dresses";
+  if (/jean|jeans|miniskirt|skirt|trouser|pants|shorts|legging/.test(text)) return "Bottoms";
+  if (/coat|jacket|cardigan|trench|parka|cloak|poncho|vest|sweater/.test(text)) return "Outerwear";
+  if (/jersey|sweatshirt|t-shirt|shirt|blouse|maillot|polo|suit/.test(text)) return "Tops";
+  return null;
+}
+
+async function detectClothingCategory(file, preview) {
+  const status = document.querySelector("#classifier-status");
+  status.textContent = "Loading the free on-device vision model… Your photo stays here.";
+  try {
+    await loadClassifierScripts();
+    status.textContent = "Looking at your clothing photo…";
+    const predictions = await garmentClassifier.classify(preview, 5);
+    const match = predictions
+      .map((prediction) => ({ ...prediction, category: categoryFromPrediction(prediction.className) }))
+      .find((prediction) => prediction.category);
+    const category = match && match.probability >= 0.035
+      ? match.category
+      : suggestFromFilename(file.name);
+    document.querySelector('#item-form [name="category"]').value = category;
+    const color = estimateColor(preview);
+    if (color && !document.querySelector('#item-form [name="color"]').value) {
+      document.querySelector('#item-form [name="color"]').value = color;
+    }
+    if (match && match.probability >= 0.035) {
+      status.textContent = `Detected ${category.toLowerCase()} (${Math.round(match.probability * 100)}% model confidence). Please check before saving.`;
+    } else {
+      status.textContent = `The AI wasn't sure. Suggested ${category.toLowerCase()} from the filename—please confirm.`;
+    }
+  } catch (error) {
+    console.warn("On-device clothing classification unavailable:", error);
+    const category = suggestFromFilename(file.name);
+    document.querySelector('#item-form [name="category"]').value = category;
+    status.textContent = `AI unavailable. Suggested ${category.toLowerCase()} from filename—please choose the right category.`;
+  }
+}
+
+function estimateColor(image) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.drawImage(image, 0, 0, 1, 1);
+  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+  const max = Math.max(red, green, blue), min = Math.min(red, green, blue);
+  if (max < 48) return "black";
+  if (min > 220) return "white";
+  if (max - min < 22) return max > 155 ? "grey" : "charcoal";
+  if (red > green * 1.24 && red > blue * 1.2) return "red";
+  if (green > red * 1.18 && green > blue * 1.05) return "green";
+  if (blue > red * 1.12 && blue > green * 1.06) return "blue";
+  if (red > 180 && green > 135 && blue < 115) return "tan";
+  return "multicolor";
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  installPromptEvent = event;
+  document.querySelector("#install-button").hidden = false;
+});
+
+document.querySelector("#install-button").addEventListener("click", async () => {
+  if (!installPromptEvent) {
+    toast("In Chrome, tap ⋮ then choose Install app or Add to Home screen.");
+    return;
+  }
+  installPromptEvent.prompt();
+  await installPromptEvent.userChoice;
+  installPromptEvent = null;
+  document.querySelector("#install-button").hidden = true;
+});
+
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("./sw.js").catch((error) => {
+    console.warn("Offline app shell could not be installed:", error);
+  });
+}
+
 document.querySelectorAll(".nav-link").forEach((button) => button.addEventListener("click", () => navTo(button.dataset.view)));
 document.body.addEventListener("click", (event) => {
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (action === "add-item") itemDialog.showModal();
   if (action === "outfits") navTo("outfits");
   if (action === "location") locationDialog.showModal();
+  if (action === "person-photo") document.querySelector("#person-photo-input").click();
+  if (action === "clear-person") {
+    if (personPhotoUrl) URL.revokeObjectURL(personPhotoUrl);
+    personPhotoUrl = "";
+    renderTryOn();
+  }
 });
 document.querySelector("#weather-button").addEventListener("click", () => locationDialog.showModal());
 document.querySelector("#weather-shortcut").addEventListener("click", () => locationDialog.showModal());
@@ -396,11 +645,24 @@ imageInput.addEventListener("change", () => {
   const file = imageInput.files[0];
   if (!file) return;
   document.querySelector("#item-form [name=name]").value = file.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " ");
-  document.querySelector("#item-form [name=category]").value = suggestFromFilename(file.name);
+  document.querySelector("#item-form [name=category]").value = "";
   const preview = document.querySelector("#image-preview");
+  if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
   preview.src = URL.createObjectURL(file);
+  preview.dataset.objectUrl = preview.src;
   preview.hidden = false;
   document.querySelector("#upload-title").textContent = file.name;
+  detectClothingCategory(file, preview);
+});
+
+document.querySelector("#person-photo-input").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (!file || !file.type.startsWith("image/")) return;
+  if (personPhotoUrl) URL.revokeObjectURL(personPhotoUrl);
+  personPhotoUrl = URL.createObjectURL(file);
+  renderTryOn();
+  toast("Your photo is ready. Choose clothes to preview.");
+  event.target.value = "";
 });
 
 document.querySelector("#item-form").addEventListener("submit", async (event) => {
@@ -425,10 +687,16 @@ document.querySelector("#item-form").addEventListener("submit", async (event) =>
   try {
     await storeItem(item);
     items.unshift(item);
+    tryOnTop = item.category === "Tops" || item.category === "Dresses" ? item.id : tryOnTop;
+    tryOnBottom = item.category === "Bottoms" ? item.id : tryOnBottom;
     itemDialog.close();
     form.reset();
     document.querySelector("#image-preview").hidden = true;
+    const preview = document.querySelector("#image-preview");
+    if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+    preview.dataset.objectUrl = "";
     document.querySelector("#upload-title").textContent = "Drop a photo here or browse";
+    document.querySelector("#classifier-status").textContent = "AI category detection runs on your device when the model is available.";
     document.querySelector("#nav-count").textContent = items.length;
     render();
     toast("Added to your wardrobe.");
